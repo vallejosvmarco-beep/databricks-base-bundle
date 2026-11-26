@@ -1,11 +1,13 @@
 resources:
   jobs:
     initialize_foundation:
-      name: ${bundle.target}-${bundle.name}-initialize
+      name: ${bundle.target}-${var.project_name}-initialize
       tasks:
         - task_key: create_foundation
-          sql_task:
-            warehouse_id: ${var.warehouse_id}
-            file:
-              path: ../src/initialize.sql
-              source: WORKSPACE
+          notebook_task:
+            notebook_path: ../src/initialize.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: ${var.catalog}
+              project_name: ${var.project_name}
+          existing_cluster_id: ${var.cluster_id}

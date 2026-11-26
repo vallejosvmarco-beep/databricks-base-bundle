@@ -1,38 +1,64 @@
-# Universal Databricks Free Edition foundation
+# Base Databricks project bundle
 
-Reusable GitHub template for a Unity Catalog landing volume and medallion schemas.
+Plantilla reutilizable para crear bundles derivados de Databricks. Antes de desplegar, define un único **nombre de proyecto** (`project_name`): el bundle, el job de inicialización, los schemas y los volúmenes harán referencia a ese nombre.
 
-## Important
+## Qué crea
 
-Free Edition capabilities and quotas vary. This template uses an **existing** catalog (`workspace` by default) and assumes permissions to create schemas and managed volumes. It does not create a catalog, compute, or warehouse. Databricks Asset Bundles deployment requires Databricks CLI authentication. A GitHub repository alone does not automatically deploy resources.
+En un catálogo existente de Unity Catalog, la inicialización crea:
 
-## Recommended first-time setup (Free Edition)
+- Un schema raíz llamado `<project_name>`, con los volúmenes `landing`, `metadata` y `sandbox`.
+- Los schemas `<project_name>_bronze`, `<project_name>_silver` y `<project_name>_gold`.
+- Un job cuyo nombre incluye el target y el nombre del proyecto.
+- El despliegue del bundle con `project_name` como nombre de bundle.
 
-1. Create a GitHub repository using this folder as a template.
-2. Open the repository in a Databricks Git folder, or import `src/initialize.py` into your workspace.
-3. Set `CATALOG` and `PROJECT` in the notebook, then run it using available compute.
-4. Upload source files to `/Volumes/<catalog>/<project>/landing/`.
-5. Ask your available Databricks AI coding assistant to create the ingestion pipeline and Delta tables. Genie is generally for querying data, not provisioning pipelines.
+El catálogo debe existir previamente y la identidad de despliegue necesita permisos para crear schemas y volúmenes. Esta plantilla no crea catálogos ni configura permisos.
 
-## Bundle CLI path (where supported)
+## Personalizar el nombre del proyecto
 
-The bundle includes a SQL initialization job, but its SQL is an **example** with fixed `workspace.project_base` names. Edit `src/initialize.sql` to match your project before deployment. Set a valid existing SQL warehouse ID and authenticate the CLI:
+El nombre se define en `databricks.yml`, bajo `variables.project_name`. El valor predeterminado es `project_base`. Cámbialo para el proyecto derivado, o pásalo en cada comando CLI:
 
-```bash
-databricks bundle validate --var warehouse_id=<SQL_WAREHOUSE_ID>
-databricks bundle deploy --var warehouse_id=<SQL_WAREHOUSE_ID>
-databricks bundle run initialize_foundation --var warehouse_id=<SQL_WAREHOUSE_ID>
+```yaml
+variables:
+  project_name:
+    default: ventas
 ```
 
-`bundle deploy` deploys the job definition; `bundle run` executes initialization. The CLI route depends on an available SQL warehouse and permissions; the notebook route is the recommended fallback.
+El identificador debe comenzar con una letra o `_` y contener solo letras, números y `_`. Usa el mismo valor en tus notebooks y recursos nuevos. Para mantener los despliegues consistentes, referencia `${var.project_name}` en los nombres de recursos y usa `<project_name>` como prefijo de schemas/paths donde corresponda.
 
-## Suggested AI prompt
+## Despliegue con Databricks CLI
 
-Read CSV/Parquet files in `/Volumes/workspace/project_base/landing/`, infer schemas, create append-safe bronze Delta tables in `workspace.project_base_bronze`, track source filename and ingestion timestamp, quarantine malformed rows, and explain the generated pipeline before execution. Never delete landing files without approval.
+Instala y configura Databricks CLI con el workspace y la autenticación que usarás. Sustituye los valores de ejemplo por el proyecto, catálogo y SQL warehouse existentes:
 
-## Layout
+```bash
+databricks bundle validate \
+  --var="project_name=ventas,catalog=workspace,warehouse_id=<SQL_WAREHOUSE_ID>"
 
-- `databricks.yml`: bundle settings
-- `resources/init.yml`: optional SQL initialization job
-- `src/initialize.py`: recommended Free Edition initialization notebook
-- `src/initialize.sql`: example SQL initialization script
+databricks bundle deploy \
+  --var="project_name=ventas,catalog=workspace,warehouse_id=<SQL_WAREHOUSE_ID>"
+
+databricks bundle run initialize_foundation \
+  --var="project_name=ventas,catalog=workspace,warehouse_id=<SQL_WAREHOUSE_ID>"
+```
+
+`deploy` publica la definición del job y `run` ejecuta la inicialización. La inicialización recibe el catálogo y el nombre mediante parámetros del notebook; no es necesario editar `src/initialize.py` para cada proyecto. El target `dev` está configurado como despliegue de desarrollo.
+
+## Ejecución manual del notebook
+
+También puedes importar `src/initialize.py` al workspace y ejecutarlo en compute disponible. Define los widgets `catalog` y `project_name` antes de correrlo; sus valores iniciales (`workspace` y `project_base`) sirven como ejemplo.
+
+## Agregar recursos en un bundle derivado
+
+- Define recursos nuevos bajo `resources/` para que se incluyan automáticamente.
+- Usa `${var.project_name}` para nombres de jobs, pipelines y otros recursos que admitan interpolación de bundles. Incluye `${bundle.target}` cuando necesites separar recursos por entorno.
+- Usa el catálogo `${var.catalog}` y construye schemas y paths a partir de `${var.project_name}`; los datos inicializados están bajo `/Volumes/<catalog>/<project_name>/`.
+- Si un recurso requiere una variable adicional, declárala en `databricks.yml` y documenta su valor.
+- Revisa permisos, rutas, cuotas y compatibilidad de cada workspace antes de desplegar.
+
+`src/initialize.sql` es solo una referencia para ejecución manual: reemplaza `<catalog>` y `<project_name>` antes de ejecutarla. El job del bundle utiliza el notebook parametrizado, no ese SQL.
+
+## Estructura
+
+- `databricks.yml`: nombre y variables del bundle, más el target `dev`.
+- `resources/init.yml`: job de inicialización.
+- `src/initialize.py`: crea schemas y volúmenes usando los parámetros del proyecto.
+- `src/initialize.sql`: equivalente de referencia para personalización/ejecución manual.

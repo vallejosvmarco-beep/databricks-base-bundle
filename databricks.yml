@@ -1,20 +1,22 @@
+# Databricks bundle for a project-specific data foundation.
+# Set project_name once; the bundle, job and initialized schemas use it.
 bundle:
-  name: universal_data_foundation
+  name: ${var.project_name}
 
 include:
   - resources/*.yml
 
 variables:
+  project_name:
+    description: Project identifier used by the bundle, job, schemas and volumes (letters, numbers and underscores only; must start with a letter or underscore)
+    default: project_base
   catalog:
     description: Existing Unity Catalog catalog
     default: workspace
-  schema:
-    description: Project schema to create
-    default: project_base
   warehouse_id:
     description: Existing SQL warehouse ID for initialization
 
-targets:
+ targets:
   dev:
     default: true
     mode: development
